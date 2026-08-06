@@ -1,109 +1,46 @@
 local Remote = {}
 Remote.__index = Remote
 
-local CONTAINER_NAME = "_REMOTES"
+local CONTAINER = "_REMOTES"
 
-function Remote.new(Tag: string)
-	assert(DoesTagExist(Tag), `Remote With Tag: {Tag} Already Exists!`)
+function Remote.new(tag)
 	local self = setmetatable({}, Remote)
 
-	self.RemoteTag = Tag
+	self.Tag = tag
 
-	local Event, Function = self:GetRemotes()
+	local folder = script.Parent:FindFirstChild(CONTAINER) or Instance.new("Folder")
+	folder.Name = CONTAINER
+	folder.Parent = script.Parent
 
-	self.Event = Event
-	self.Function = Function
+	local remoteFolder = folder:FindFirstChild(tag) or Instance.new("Folder")
+	remoteFolder.Name = tag
+	remoteFolder.Parent = folder
+
+	self.Event = remoteFolder:FindFirstChild("RemoteEvent") or Instance.new("RemoteEvent")
+	self.Event.Name = "RemoteEvent"
+	self.Event.Parent = remoteFolder
+
+	self.Function = remoteFolder:FindFirstChild("RemoteFunction") or Instance.new("RemoteFunction")
+	self.Function.Name = "RemoteFunction"
+	self.Function.Parent = remoteFolder
 
 	return self
 end
 
-function Remote:GetFolder()
-	local Folder = script.Parent:FindFirstChild(CONTAINER_NAME)
-	if not Folder then
-		local new = Instance.new("Folder")
-		new.Parent = script.Parent
-		new.Name = CONTAINER_NAME
-		return new
-	end
-	return Folder
+function Remote:FireClient(player, ...)
+	self.Event:FireClient(player, ...)
 end
 
-function DoesTagExist(Tag: string)
-	local Folder = Remote:GetFolder():FindFirstChild(Tag)
-	if Tag then
-		return true
-	else
-		return false
-	end
-end
-
-function Remote:GetRemotesFolder()
-	local Folder: Folder = self:GetFolder():FindFirstChild(self.RemoteTag)
-	if not Folder then
-		local new = Instance.new("Folder")
-		new.Parent = self:GetFolder()
-		new.Name = self.RemoteTag
-		return new
-	end
-	return Folder
-end
-
-function Remote:GetRemotes()
-	local Folder: Folder = self:GetRemotesFolder()
-	local Event = Folder:FindFirstChildWhichIsA("RemoteEvent")
-	local Function = Folder:FindFirstChildWhichIsA("RemoteFunction")
-
-	if not Event and not Function then
-		local RemoteEvnt = Instance.new("RemoteEvent")
-		RemoteEvnt.Parent = Folder
-
-		local RemoteFunc = Instance.new("RemoteFunction")
-		RemoteFunc.Parent = Folder
-
-		return RemoteEvnt, RemoteFunc
-	end
-
-	return Event, Function
-end
-
-function Remote:FireClient(plr: Player, argTbl: { any }?)
-	local RemoteIns: RemoteEvent = self.Event
-	local unpack_result = argTbl and table.unpack(argTbl)
-	if unpack_result then
-		RemoteIns:FireClient(plr, table.unpack(argTbl))
-	else
-		RemoteIns:FireClient(plr)
-	end
-end
-
-function Remote:FireAll(argTbl: { any }?)
-	local RemoteIns: RemoteEvent = self.Event
-	local unpack_result = argTbl and table.unpack(argTbl)
-	if unpack_result then
-		RemoteIns:FireAllClients(table.unpack(argTbl))
-	else
-		RemoteIns:FireAllClients()
-	end
+function Remote:FireAll(...)
+	self.Event:FireAllClients(...)
 end
 
 function Remote:OnServerEvent(callback)
-	local RemoteIns: RemoteEvent = self.Event
-
-	RemoteIns.OnServerEvent:Connect(function(plr, ...)
-		if typeof(callback) == "function" then
-			callback(plr, ...)
-		end
-	end)
+	return self.Event.OnServerEvent:Connect(callback)
 end
 
 function Remote:OnServerInvoke(callback)
-	local RemoteIns: RemoteFunction = self.Function
-
-	RemoteIns.OnServerInvoke = function(plr, ...)
-		if typeof(callback) == "function" then
-			return callback(plr, ...)
-		end
-	end
+	self.Function.OnServerInvoke = callback
 end
 
 return Remote
